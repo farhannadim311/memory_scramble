@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Scramble</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        h1 { text-align: center; }
+        .board {
+            display: grid;
+            gap: 8px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        .cell {
+            width: 80px;
+            height: 80px;
+            border: 2px solid #333;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.2s;
+        }
+        .cell.down {
+            background-color: #4a90d9;
+            color: transparent;
+        }
+        .cell.up {
+            background-color: #f0f0f0;
+            color: #333;
+        }
+        .cell.my {
+            background-color: #90ee90;
+            color: #333;
+            border-color: #2e8b57;
+        }
+        .cell.none {
+            background-color: #ddd;
+            border-color: #ccc;
+            cursor: default;
+        }
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        .controls label { margin-right: 10px; }
+        #status {
+            text-align: center;
+            color: #666;
+            margin: 10px 0;
+        }
+        #player-info {
+            text-align: center;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>Memory Scramble</h1>
+    <div id="player-info"></div>
+    <div id="status">Loading...</div>
+    <div class="controls">
+        <label>
+            <input type="radio" name="update" value="polling" checked> Update by polling
+        </label>
+        <label>
+            <input type="radio" name="update" value="watching"> Update by watching
+        </label>
+    </div>
+    <div id="board" class="board"></div>
+
+    <script>
+        // Generate a random player ID
+        const playerId = 'player_' + Math.random().toString(36).substring(2, 8);
+        document.getElementById('player-info').textContent = 'Player: ' + playerId;
+
+        const serverUrl = window.location.origin;
+        let polling = true;
+        let watchAbort = null;
+
+        // Handle update mode toggle
+        document.querySelectorAll('input[name="update"]').forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                if (e.target.value === 'watching') {
+                    polling = false;
+                    startWatching();
+                } else {
+                    polling = true;
+                    if (watchAbort) watchAbort.abort();
+                    startPolling();
+                }
+            });
+        });
+
+        function parseBoard(text) {
+            const lines = text.trim().split('\n');
+            const [rows, cols] = lines[0].split('x').map(Number);
+            const spots = [];
+            for (let i = 1; i <= rows * cols; i++) {
+                const line = lines[i];
+                if (line === 'none') {
+                    spots.push({ type: 'none', card: '' });
+                } else if (line === 'down') {
+                    spots.push({ type: 'down', card: '' });
+                } else if (line.startsWith('up ')) {
+                    spots.push({ type: 'up', card: line.substring(3) });
+                } else if (line.startsWith('my ')) {
+                    spots.push({ type: 'my', card: line.substring(3) });
+                }
+            }
+            return { rows, cols, spots };
+        }
+
+        function renderBoard(boardData) {
+            const boardEl = document.getElementById('board');
+            boardEl.style.gridTemplateColumns = `repeat(${boardData.cols}, 80px)`;
+            boardEl.innerHTML = '';
+
+            boardData.spots.forEach((spot, index) => {
+                const row = Math.floor(index / boardData.cols);
+                const col = index % boardData.cols;
+                const cell = document.createElement('div');
+                cell.className = `cell ${spot.type}`;
+                cell.textContent = spot.type === 'down' ? '?' : spot.card;
+                if (spot.type !== 'none') {
+                    cell.addEventListener('click', () => flipCard(row, col));
+                }
+                boardEl.appendChild(cell);
+            });
+        }
+
+        async function lookAtBoard() {
+            try {
+                const resp = await fetch(`${serverUrl}/look/${playerId}`);
+                const text = await resp.text();
+                const boardData = parseBoard(text);
+                renderBoard(boardData);
+                document.getElementById('status').textContent = 'Board loaded';
+            } catch (e) {
+                document.getElementById('status').textContent = 'Error: ' + e.message;
+            }
+        }
+
+        async function flipCard(row, col) {
+            document.getElementById('status').textContent = `Flipping (${row}, ${col})...`;
+            try {
+                const resp = await fetch(`${serverUrl}/flip/${playerId}/${row}/${col}`);
+                const text = await resp.text();
+                if (resp.ok) {
+                    const boardData = parseBoard(text);
+                    renderBoard(boardData);
+                    document.getElementById('status').textContent = `Flipped (${row}, ${col})`;
+                } else {
+                    document.getElementById('status').textContent = `Flip failed: ${text}`;
+                    await lookAtBoard();
+                }
+            } catch (e) {
+                document.getElementById('status').textContent = 'Error: ' + e.message;
+            }
+        }
+
+        function startPolling() {
+            async function poll() {
+                if (!polling) return;
+                await lookAtBoard();
+                setTimeout(poll, 2000);
+            }
+            poll();
+        }
+
+        async function startWatching() {
+            while (!polling) {
+                try {
+                    const resp = await fetch(`${serverUrl}/watch/${playerId}`);
+                    if (resp.ok) {
+                        const text = await resp.text();
+                        const boardData = parseBoard(text);
+                        renderBoard(boardData);
+                        document.getElementById('status').textContent = 'Board updated (watch)';
+                    }
+                } catch (e) {
+                    if (polling) break;
+                    await new Promise(r => setTimeout(r, 1000));
+                }
+            }
+        }
+
+        // Initial load
+        lookAtBoard();
+        startPolling();
+    </script>
+</body>
+</html>
