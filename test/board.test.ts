@@ -71,13 +71,13 @@ describe('Board', function () {
         })
         it('flips first card sucessfully from face down',async function(){
             const board = await Board.parseFromFile("boards/ab.txt");
-            const str = board.flip("1", 0, 0);
+            const str = await board.flip("1", 0, 0);
             assert.strictEqual(str, "2x2\nmy A\ndown\ndown\ndown\n");
         });
         it('flips first card that is already face up',  async function(){
             const cell1 = new Cell("A", "up", undefined);
             const board = new Board(1, 1, [[cell1]]);
-            const str = board.flip("1", 0, 0);
+            const str =  await board.flip("1", 0, 0);
             assert.strictEqual(str, "1x1\nmy A\n");
         });
         it('fails second flip', async function(){
@@ -102,7 +102,7 @@ describe('Board', function () {
             const cell2 = new Cell("A" , "down", undefined);
             const board = new Board(1, 2, [[cell1, cell2]]);
             board.flip("1", 0, 0);
-            const str = board.flip("1", 0 , 1)
+            const str =  await board.flip("1", 0 , 1)
             assert.strictEqual(str, "1x2\nmy A\nmy A\n");
         });
         it('tests the cases where two cards do not match', async function(){
@@ -110,7 +110,7 @@ describe('Board', function () {
             const cell2 = new Cell("B" , "down", undefined);
             const board = new Board(1, 2, [[cell1 , cell2]]);
             board.flip("1", 0 ,0);
-            const str = board.flip("1", 0 , 1)
+            const str = await board.flip("1", 0 , 1)
             assert.strictEqual(str, "1x2\nup A\nup B\n");
         });
 
@@ -121,7 +121,7 @@ describe('Board', function () {
             const board = new Board(1, 3, [[cell1, cell2, cell3]]);
             board.flip("1", 0, 0);
             board.flip("1", 0 , 1);
-            const str = board.flip("1", 0, 2);
+            const str = await board.flip("1", 0, 2);
             assert.strictEqual(str, "1x3\nnone\nnone\nmy B\n");
         });
 
@@ -132,8 +132,52 @@ describe('Board', function () {
             const board = new Board(1, 3, [[cell1, cell2, cell3]]);
             board.flip("1", 0, 0);
             board.flip("1", 0 , 1);
-            const str = board.flip("1", 0, 2);
+            const str = await board.flip("1", 0, 2);
             assert.strictEqual(str, "1x3\ndown\ndown\nmy C\n");
+        });
+
+        it('tests first flip but the previous card was controlled by another player and they leave it', async function(){
+            const cell1 = new Cell("A", "down", undefined);
+            const cell2 = new Cell("B", "down", undefined);
+            const cell3 = new Cell("C", "down", undefined);
+            const cell4 = new Cell("D", "down", undefined);
+            const board = new Board(1, 4, [[cell1, cell2, cell3, cell4]]);
+            await board.flip("1", 0, 0);
+            let pr = board.flip("2", 0 , 0);
+            await board.flip("1", 0, 1);
+            const result = await(pr); 
+            assert.strictEqual(result, "1x4\nmy A\nup B\ndown\ndown\n")
+        });
+
+        it('tests first flip but the previous card was controlled by another player and they match it', async function () {
+            const cell1 = new Cell("A", "down", undefined);
+            const cell2 = new Cell("B", "down", undefined);
+            const cell3 = new Cell("C", "down", undefined);
+            const cell4 = new Cell("A", "down", undefined);
+            const board = new Board(1, 4, [[cell1, cell2, cell3, cell4]]);
+            await board.flip("1", 0, 0);
+            const pr = board.flip("2", 0, 0);
+            await board.flip("1",0 , 3);
+            await board.flip("1", 0 , 2);
+            await assert.rejects(async() => {
+                await(pr);
+            })
+        });
+
+        it('tests three players waiting for one card', async function(){
+            const cell1 = new Cell("A", "down", undefined);
+            const cell2 = new Cell("B", "down", undefined);
+            const cell3 = new Cell("C", "down", undefined);
+            const cell4 = new Cell("D", "down", undefined);
+            const board = new Board(1, 4, [[cell1, cell2, cell3, cell4]]);
+            await board.flip("1", 0, 0);
+            const pr = board.flip("2", 0, 0);
+            const pr2 = board.flip("3", 0, 0);
+            await board.flip("1", 0, 1);
+            await pr;
+            await board.flip("2", 0, 3);
+            const result = await pr2;
+            assert.strictEqual(result, "1x4\nmy A\nup B\ndown\nup D\n");
         });
 
     })
@@ -146,6 +190,28 @@ describe('Board', function () {
         })
     });
 
-    // TODO: add tests for other Board operations
+    describe('map for board', function(){
+        it('applies a basic function of moving one character to the right', async function(){
+            const cell1 = new Cell("A", "up", "1");
+            const cell2 = new Cell("B", "down", undefined);
+            const cell3 = new Cell("C", "down", undefined);
+            const cell4 = new Cell("A", "up", "1");
+            const board = new Board(1, 4, [[cell1, cell2, cell3, cell4]]);
+            const f = async (content: string): Promise<string> => {
+                return String.fromCharCode(content.charCodeAt(0) + 1);
+            }
+            const state = await board.map("1", f);
+            assert.strictEqual(state , "1x4\nmy B\ndown\ndown\nmy B\n");
+        })
+    })
+    describe('watch for board', function(){
+        it('should resolve when a card is flipped', async function() {
+    const board = await Board.parseFromFile('boards/ab.txt');
+    const w = board.watch("2");
+    board.flip("1", 0, 0);  // player 1 flips a card — board changes
+    const res = await w;
+    assert.strictEqual(res, "2x2\nup A\ndown\ndown\ndown\n");
+        });
+    });
 
 });

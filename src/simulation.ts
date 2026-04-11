@@ -16,8 +16,8 @@ async function timeout(milliseconds: number): Promise<void> {
 async function simulationMain(): Promise<void> {
     // Change these constants as needed
     const filename = 'boards/perfect.txt';
-    const players = 1; // increase for Problem 3
-    const movesPerPlayer = 5;
+    const players = 2; // increase for Problem 3
+    const movesPerPlayer = 6;
 
     const board = await Board.parseFromFile(filename);
     console.log(`Board loaded from ${filename}`);
@@ -47,8 +47,9 @@ async function simulatePlayer(
     moves: number,
 ): Promise<void> {
     // TODO: Get the board dimensions from your Board type
-    const rows = 0;    // TODO: replace with board.rows or similar
-    const columns = 0; // TODO: replace with board.columns or similar
+    const dims = board.dimension()
+    const rows = dims[0];    // TODO: replace with board.rows or similar
+    const columns = dims[1]; // TODO: replace with board.columns or similar
 
     for (let i = 0; i < moves; i++) {
         const row = Math.floor(Math.random() * rows);
@@ -56,8 +57,7 @@ async function simulatePlayer(
         console.log(`${playerId}: trying to flip (${row}, ${column})`);
 
         try {
-            // TODO: Call your board's flip operation
-            // await board.flip(playerId, row, column);
+            await board.flip(playerId, row, column);
             console.log(`${playerId}: flipped (${row}, ${column})`);
         } catch (e) {
             console.log(`${playerId}: flip (${row}, ${column}) failed: ${e}`);

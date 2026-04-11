@@ -10,7 +10,7 @@ import { Board } from './board';
  *          in the format described in the ps4 handout
  */
 export async function look(board: Board, playerId: string): Promise<string> {
-    throw new Error('implement me');
+    return board.look(playerId);
 }
 
 /**
@@ -36,7 +36,7 @@ export async function flip(
     row: number,
     column: number,
 ): Promise<string> {
-    throw new Error('implement me');
+    return await board.flip(playerId, row, column);
 }
 
 /**
@@ -71,7 +71,7 @@ export async function map(
     playerId: string,
     f: (card: string) => Promise<string>,
 ): Promise<string> {
-    throw new Error('implement me');
+    return board.map(playerId, f);
 }
 
 /**
@@ -85,5 +85,5 @@ export async function map(
  *          in the format described in the ps4 handout
  */
 export async function watch(board: Board, playerId: string): Promise<string> {
-    throw new Error('implement me');
+    return board.watch(playerId);
 }
